@@ -1,0 +1,50 @@
+name: Playwright OrangeHRM CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ui-browser-matrix:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        environment: [local, staging]
+
+    env:
+      ENVIRONMENT: ${{ matrix.environment }}
+      CI: true
+      BASE_URL: https://opensource-demo.orangehrmlive.com
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run Playwright suite
+        run: npx playwright test --project=${{ matrix.browser }}
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orangehrm-report-${{ matrix.browser }}-${{ matrix.environment }}
+          path: playwright-report/
+          retention-days: 7
